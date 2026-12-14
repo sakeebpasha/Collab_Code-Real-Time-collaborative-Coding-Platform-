@@ -3,6 +3,7 @@ import Editor from '@monaco-editor/react';
 import * as Y from 'yjs';
 import { SocketIOProvider } from 'y-socket.io';
 import { MonacoBinding } from 'y-monaco';
+import { BACKEND_URL } from '../../config';
 
 const CodeEditor = forwardRef(({ roomId, username, language }, ref) => {
   const editorRef = useRef(null);
@@ -43,7 +44,7 @@ const CodeEditor = forwardRef(({ roomId, username, language }, ref) => {
 
     // 2. Initialize socket.io provider
     const provider = new SocketIOProvider(
-      'http://localhost:5000',
+      BACKEND_URL,
       roomId,
       ydoc,
       { autoConnect: true }

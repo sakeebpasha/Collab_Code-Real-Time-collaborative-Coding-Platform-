@@ -5,6 +5,7 @@ import AuthModal from '../components/Auth/AuthModal';
 
 export default function Home() {
   const [roomId, setRoomId] = useState('');
+  const [roomError, setRoomError] = useState('');
   const [username, setUsername] = useState('');
   const [mode, setMode] = useState('collab'); // 'collab' or 'interview'
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -25,6 +26,7 @@ export default function Home() {
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('username');
+    localStorage.removeItem('email');
     setLoggedInUser(null);
     setUsername('');
   };
@@ -34,13 +36,36 @@ export default function Home() {
     setIsAuthModalOpen(true);
   };
 
+  // Helper to generate a strictly 6-digit numeric room ID
+  const generate6DigitRoomId = () => {
+    const random6 = Math.floor(100000 + Math.random() * 900000).toString();
+    setRoomId(random6);
+    setRoomError('');
+    return random6;
+  };
+
+  const handleRoomIdChange = (e) => {
+    // Strictly allow only numbers, max 6 digits
+    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 6);
+    setRoomId(cleaned);
+    if (cleaned.length === 6 || cleaned.length === 0) {
+      setRoomError('');
+    }
+  };
 
   const handleJoin = (e) => {
     e.preventDefault();
     if (!username.trim()) return;
     
-    // Generate random room ID if not provided
-    const targetRoomId = roomId.trim() || Math.random().toString(36).substring(2, 9);
+    let targetRoomId = roomId.trim();
+
+    // If empty, generate a random 6-digit number
+    if (!targetRoomId) {
+      targetRoomId = Math.floor(100000 + Math.random() * 900000).toString();
+    } else if (targetRoomId.length !== 6 || !/^\d{6}$/.test(targetRoomId)) {
+      setRoomError('Room ID must be exactly 6 digits (e.g. 583921).');
+      return;
+    }
     
     // Fallback if not logged in
     if (!loggedInUser) localStorage.setItem('username', username);
@@ -354,18 +379,57 @@ export default function Home() {
               </div>
 
               <div className="form-group">
-                <label>Room ID (Optional)</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                  <label style={{ margin: 0 }}>Room ID (6 Digits)</label>
+                  <button 
+                    type="button" 
+                    onClick={generate6DigitRoomId}
+                    style={{
+                      background: 'rgba(139, 92, 246, 0.15)',
+                      border: '1px solid rgba(139, 92, 246, 0.35)',
+                      color: '#C4B5FD',
+                      borderRadius: '6px',
+                      padding: '2px 8px',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      fontWeight: 600
+                    }}
+                    title="Generate a random 6-digit room code"
+                  >
+                    🎲 Generate 6-Digit ID
+                  </button>
+                </div>
                 <input 
                   type="text" 
+                  inputMode="numeric"
+                  maxLength={6}
+                  pattern="[0-9]{6}"
                   className="input-field" 
-                  placeholder="Leave empty to create new" 
+                  placeholder="e.g. 583921 (Leave empty to auto-generate)" 
                   value={roomId}
-                  onChange={(e) => setRoomId(e.target.value)}
+                  onChange={handleRoomIdChange}
+                  style={{
+                    letterSpacing: roomId ? '2px' : 'normal',
+                    fontWeight: roomId ? 700 : 'normal',
+                    fontSize: roomId ? '1.05rem' : '0.9rem'
+                  }}
                 />
+                {roomError ? (
+                  <p style={{ color: '#F87171', fontSize: '0.78rem', marginTop: '0.4rem' }}>
+                    ⚠️ {roomError}
+                  </p>
+                ) : (
+                  <p style={{ color: 'var(--text-tertiary, #64748B)', fontSize: '0.75rem', marginTop: '0.35rem' }}>
+                    Must be exactly 6 numbers (not more, not less).
+                  </p>
+                )}
               </div>
 
               <button type="submit" className="btn-primary" style={{ width: '100%', marginTop: '1rem' }}>
-                {roomId.trim() ? 'Join Room' : 'Create New Room'} 
+                {roomId.trim() ? `Join Room (${roomId})` : 'Create New 6-Digit Room'} 
                 <ArrowRight size={18} />
               </button>
             </form>

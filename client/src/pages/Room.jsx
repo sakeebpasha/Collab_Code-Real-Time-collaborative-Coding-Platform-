@@ -1,11 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Play, Settings, History, Check } from 'lucide-react';
+import { ArrowLeft, Play, Settings, History, Check, Video } from 'lucide-react';
 import axios from 'axios';
 import CodeEditor from '../components/Editor/CodeEditor';
 import OutputTerminal from '../components/Terminal/OutputTerminal';
 import ChatPanel from '../components/Chat/ChatPanel';
 import HistoryModal from '../components/History/HistoryModal';
+import LiveKitVideoPanel from '../components/Video/LiveKitVideoPanel';
+import { BACKEND_URL } from '../config';
 
 const LANGUAGES = {
   71: { name: 'Python (3.8.1)', value: 'python' },
@@ -28,6 +30,7 @@ export default function Room() {
   const [isExecuting, setIsExecuting] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [isCallActive, setIsCallActive] = useState(false);
 
   const handleRunCode = async () => {
     if (!editorRef.current) return;
@@ -38,7 +41,7 @@ export default function Room() {
     setError(null);
 
     try {
-      const response = await axios.post('http://localhost:5000/api/execute/run', {
+      const response = await axios.post(`${BACKEND_URL}/api/execute/run`, {
         source_code: sourceCode,
         language_id: languageId,
         stdin: stdin
@@ -61,7 +64,7 @@ export default function Room() {
   const handleSaveSnapshot = async () => {
     if (!editorRef.current) return;
     try {
-      await axios.post('http://localhost:5000/api/history/save', {
+      await axios.post(`${BACKEND_URL}/api/history/save`, {
         roomId,
         username,
         code: editorRef.current.getValue(),
@@ -130,7 +133,24 @@ export default function Room() {
               ))}
             </select>
           </div>
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+            <button 
+              className={isCallActive ? "btn-primary" : "btn-secondary"} 
+              onClick={() => setIsCallActive(!isCallActive)}
+              style={{ 
+                padding: '0.5rem 1rem', 
+                borderRadius: 'var(--radius-sm)', 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '0.4rem',
+                backgroundColor: isCallActive ? 'rgba(16, 185, 129, 0.2)' : undefined,
+                borderColor: isCallActive ? '#10B981' : undefined,
+                color: isCallActive ? '#10B981' : undefined
+              }}
+              title="Toggle Live Audio & Video Call"
+            >
+              <Video size={16} /> {isCallActive ? 'Call Active' : 'Start Call'}
+            </button>
             <button 
               className="btn-secondary" 
               onClick={() => setIsHistoryOpen(true)}
@@ -175,6 +195,16 @@ export default function Room() {
       <div style={{ width: '300px', flexShrink: 0 }}>
         <ChatPanel roomId={roomId} username={username} />
       </div>
+
+      {/* Live Video & Audio Call Panel */}
+      {isCallActive && (
+        <LiveKitVideoPanel
+          roomId={roomId}
+          username={username}
+          role="collaborator"
+          onClose={() => setIsCallActive(false)}
+        />
+      )}
 
       {/* History Modal */}
       <HistoryModal 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { X, History as HistoryIcon, RotateCcw, Clock, Code, Check } from 'lucide-react';
+import { BACKEND_URL } from '../../config';
 
 export default function HistoryModal({ isOpen, onClose, roomId, onRestore }) {
   const [history, setHistory] = useState([]);
@@ -17,7 +18,7 @@ export default function HistoryModal({ isOpen, onClose, roomId, onRestore }) {
     setLoading(true);
     setError('');
     try {
-      const response = await axios.get(`http://localhost:5000/api/history/${roomId}`);
+      const response = await axios.get(`${BACKEND_URL}/api/history/${roomId}`);
       setHistory(response.data);
     } catch (err) {
       console.error('Failed to load history:', err);

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Play, Clock, Lock, CheckCircle, Target, Zap,
-  History, Shield, ShieldOff, Activity
+  History, Shield, ShieldOff, Activity, Video, Edit3
 } from 'lucide-react';
 import axios from 'axios';
 import io from 'socket.io-client';
@@ -10,6 +10,9 @@ import CodeEditor from '../components/Editor/CodeEditor';
 import OutputTerminal from '../components/Terminal/OutputTerminal';
 import ChatPanel from '../components/Chat/ChatPanel';
 import HistoryModal from '../components/History/HistoryModal';
+import LiveKitVideoPanel from '../components/Video/LiveKitVideoPanel';
+import EditQuestionModal, { PRESET_PROBLEMS } from '../components/Interview/EditQuestionModal';
+import { BACKEND_URL } from '../config';
 
 // ── Security Layer ────────────────────────────────────────────────────────────
 import { useSecurityMonitor } from '../security/useSecurityMonitor';
@@ -51,7 +54,10 @@ export default function Interview() {
   const [evaluationReport,setEvaluationReport]= useState(null);
   const [isEvaluating,    setIsEvaluating]    = useState(false);
   const [isHistoryOpen,   setIsHistoryOpen]   = useState(false);
-  const [timeLeft,        setTimeLeft]        = useState(45 * 60);
+  const [isCallActive,    setIsCallActive]    = useState(false);
+  const [timeLeft,        setTimeLeft]        = useState(2700);
+  const [currentProblem,  setCurrentProblem]  = useState(PRESET_PROBLEMS[0]);
+  const [isEditQuestionOpen, setIsEditQuestionOpen] = useState(false);
 
   // ── Security state ────────────────────────────────────────────────────────
   const [secureMode,       setSecureMode]       = useState(false);
@@ -116,12 +122,28 @@ export default function Interview() {
   // ── Existing socket (room-lock sync) ──────────────────────────────────────
   useEffect(() => {
     if (!role) return;
-    const socket = io('http://localhost:5000');
+    const socket = io(BACKEND_URL);
     socketRef.current = socket;
     socket.emit('join-room-presence', { roomId, username: `${username} (${role})`, color: '#6366f1' });
     socket.on('room-lock-changed', ({ isLocked: s }) => setIsLocked(s));
-    return () => { socket.off('room-lock-changed'); socket.disconnect(); };
+    socket.on('interview-question-updated', (updatedProblem) => {
+      if (updatedProblem && updatedProblem.title) {
+        setCurrentProblem(updatedProblem);
+      }
+    });
+    return () => { 
+      socket.off('room-lock-changed'); 
+      socket.off('interview-question-updated');
+      socket.disconnect(); 
+    };
   }, [roomId, role, username]);
+
+  const handleSaveQuestion = (newProblem) => {
+    setCurrentProblem(newProblem);
+    if (socketRef.current) {
+      socketRef.current.emit('update-interview-question', { roomId, problem: newProblem });
+    }
+  };
 
   const handleToggleLock = () => {
     const next = !isLocked;
@@ -146,7 +168,7 @@ export default function Interview() {
     const sourceCode = editorRef.current.getValue();
     setIsExecuting(true); setOutput(''); setError(null);
     try {
-      const res = await axios.post('http://localhost:5000/api/execute/run', {
+      const res = await axios.post(`${BACKEND_URL}/api/execute/run`, {
         source_code: sourceCode, language_id: languageId, stdin
       });
       if (res.data.stderr) setError(res.data.stderr);
@@ -158,7 +180,7 @@ export default function Interview() {
       setIsExecuting(false);
     }
     try {
-      await axios.post('http://localhost:5000/api/history/save', {
+      await axios.post(`${BACKEND_URL}/api/history/save`, {
         roomId, username: `${username} (${role})`,
         code: sourceCode, language: LANGUAGES[languageId].name
       });
@@ -173,13 +195,13 @@ export default function Interview() {
     if (!editorRef.current) return;
     setIsLocked(true); setIsEvaluating(true); setTimeLeft(0);
     try {
-      const res = await axios.post('http://localhost:5000/api/ai/evaluate', {
+      const res = await axios.post(`${BACKEND_URL}/api/ai/evaluate`, {
         source_code: editorRef.current.getValue(),
         language: LANGUAGES[languageId].name,
-        problem_statement: "Given the head of a singly linked list, reverse the list, and return the reversed list. Code must be O(N) time and O(1) extra space."
+        problem_statement: `${currentProblem.title}: ${currentProblem.description} Example input: ${currentProblem.exampleInput || ''}`
       });
       setEvaluationReport(res.data.report);
-      await axios.post('http://localhost:5000/api/history/save', {
+      await axios.post(`${BACKEND_URL}/api/history/save`, {
         roomId, username: `${username} (Final Submission)`,
         code: editorRef.current.getValue(), language: LANGUAGES[languageId].name
       });
@@ -292,16 +314,63 @@ export default function Interview() {
         </div>
 
         <div style={{ padding: '1.5rem', flex: 1, overflowY: 'auto' }}>
-          <h4 style={{ marginBottom: '1rem', color: 'var(--text-primary)' }}>Reverse a Linked List</h4>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: '1.6', marginBottom: '1rem' }}>
-            Given the head of a singly linked list, reverse the list, and return the reversed list. You must complete this algorithm in O(N) time and O(1) extra space.
-          </p>
-          <div style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem' }}>
-            <h5 style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Example Input</h5>
-            <code style={{ color: 'var(--success)' }}>head = [1,2,3,4,5]</code>
-            <h5 style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', margin: '1rem 0 0.5rem 0' }}>Example Output</h5>
-            <code style={{ color: 'var(--success)' }}>[5,4,3,2,1]</code>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+            <h4 style={{ color: 'var(--text-primary)', margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>
+              {currentProblem.title}
+            </h4>
+            <span style={{
+              fontSize: '0.725rem',
+              fontWeight: 600,
+              padding: '2px 8px',
+              borderRadius: '6px',
+              backgroundColor: currentProblem.difficulty === 'Easy' ? 'rgba(16, 185, 129, 0.2)' : currentProblem.difficulty === 'Medium' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(239, 68, 68, 0.2)',
+              color: currentProblem.difficulty === 'Easy' ? '#10B981' : currentProblem.difficulty === 'Medium' ? '#F59E0B' : '#EF4444'
+            }}>
+              {currentProblem.difficulty}
+            </span>
           </div>
+
+          {role === 'interviewer' && (
+            <button 
+              className="btn-secondary"
+              onClick={() => setIsEditQuestionOpen(true)}
+              style={{
+                width: '100%',
+                padding: '0.45rem',
+                fontSize: '0.8rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.4rem',
+                marginBottom: '1rem',
+                borderColor: 'rgba(139, 92, 246, 0.4)',
+                color: '#A78BFA'
+              }}
+            >
+              <Edit3 size={14} /> Edit / Change Question
+            </button>
+          )}
+
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: '1.6', marginBottom: '1rem' }}>
+            {currentProblem.description}
+          </p>
+
+          {(currentProblem.exampleInput || currentProblem.exampleOutput) && (
+            <div style={{ backgroundColor: 'rgba(0,0,0,0.3)', padding: '1rem', borderRadius: 'var(--radius-sm)', marginBottom: '1rem' }}>
+              {currentProblem.exampleInput && (
+                <>
+                  <h5 style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '0.5rem' }}>Example Input</h5>
+                  <code style={{ color: 'var(--success)', display: 'block', wordBreak: 'break-all' }}>{currentProblem.exampleInput}</code>
+                </>
+              )}
+              {currentProblem.exampleOutput && (
+                <>
+                  <h5 style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', textTransform: 'uppercase', margin: '0.75rem 0 0.5rem 0' }}>Example Output</h5>
+                  <code style={{ color: 'var(--success)', display: 'block', wordBreak: 'break-all' }}>{currentProblem.exampleOutput}</code>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {role === 'interviewer' && (
@@ -364,6 +433,23 @@ export default function Interview() {
               isConnected={security.isConnected}
               settings={security.settings}
             />
+            <button 
+              className={isCallActive ? "btn-primary" : "btn-secondary"} 
+              onClick={() => setIsCallActive(!isCallActive)}
+              style={{ 
+                padding: '0.5rem 1rem', 
+                borderRadius: 'var(--radius-sm)', 
+                display: 'flex', 
+                alignItems: 'center', 
+                gap: '0.4rem',
+                backgroundColor: isCallActive ? 'rgba(16, 185, 129, 0.2)' : undefined,
+                borderColor: isCallActive ? '#10B981' : undefined,
+                color: isCallActive ? '#10B981' : undefined
+              }}
+              title="Toggle Live Video & Audio Call"
+            >
+              <Video size={16} /> {isCallActive ? 'Call Active' : 'Start Call'}
+            </button>
             <button className="btn-secondary" onClick={() => setIsHistoryOpen(true)} style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <History size={16} /> View History
             </button>
@@ -397,6 +483,16 @@ export default function Interview() {
       <div style={{ width: '300px', flexShrink: 0 }}>
         <ChatPanel roomId={roomId} username={username} />
       </div>
+
+      {/* ── Live Video & Audio Call Panel ── */}
+      {isCallActive && (
+        <LiveKitVideoPanel
+          roomId={roomId}
+          username={username}
+          role={role || 'candidate'}
+          onClose={() => setIsCallActive(false)}
+        />
+      )}
 
       {/* ── AI Evaluation Overlay ── */}
       {(isEvaluating || evaluationReport) && (
@@ -453,6 +549,13 @@ export default function Interview() {
       )}
 
       <HistoryModal isOpen={isHistoryOpen} onClose={() => setIsHistoryOpen(false)} roomId={roomId} onRestore={handleRestoreCode} />
+
+      <EditQuestionModal
+        isOpen={isEditQuestionOpen}
+        onClose={() => setIsEditQuestionOpen(false)}
+        currentProblem={currentProblem}
+        onSave={handleSaveQuestion}
+      />
     </div>
   );
 }

@@ -10,8 +10,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import io from 'socket.io-client';
 import axios from 'axios';
+import { BACKEND_URL } from '../config';
 
-const API = 'http://localhost:5000';
+const API = BACKEND_URL;
 
 export function useSecurityMonitor({ interviewId, username, role, enabled }) {
   const [sessionId, setSessionId]     = useState(null);

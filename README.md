@@ -1,31 +1,23 @@
 # CollabCode - Real-Time Collaborative Coding Platform
+.
+.
+.
+.
+.
+.
 
-## 📊 Current Project Status (Completed up to Phase 3)
 
-We have successfully completed the foundational architecture for the Real-Time Collaborative Coding Platform:
+## 💻 Languages Used to Build This Project
 
-- ✅ **Phase 1: Setup & Premium UI** 
-  - Complete Dark Theme design system.
-  - Landing page with dynamic gradients, routing, and a clean user-login flow template.
-  - Setup Node.js backend with basic MongoDB models.
-  
-- ✅ **Phase 2: Real-time Editor Synchronization**
-  - Integrated `Monaco Editor` (VS Code Editor engine).
-  - Wired editor with `Yjs` and `Socket.io` for true 0-latency Conflict-Free Replicated Data Types (CRDT).
-  - Added live colored cursors for multiple concurrent users in the room.
-
-- ✅ **Phase 3: Code Execution Engine**
-  - Backend proxy endpoint `/api/execute/run` built to interface safely with the Judge0 API.
-  - Integrated a Language Selector and "Run Code" trigger.
-  - Integrated the Resizable Output Terminal.
-  - *Note: It currently utilizes a Mock response until you provide a true Judge0 API key in `server/.env`.*
-
-**Remaining Phases (To do later):**
-- **Phase 4:** Interview Mode (Timer, role restrictions, lock states).
-- **Phase 5:** Gemini AI Evaluation.
-- **Phase 6:** Polish, real-time chat, and database session saving.
-
----
+- **JavaScript (`.js`)** — Backend server (Node.js & Express), REST API routes, Socket.io & Yjs real-time collaboration, security monitoring hooks, and build/lint configs (`vite.config.js`, `eslint.config.js`)
+- **JSX / JavaScript XML (`.jsx`)** — React frontend UI components and pages (`client/src/`)
+- **HTML (`.html`)** — Frontend entry document (`client/index.html`)
+- **CSS (`.css`)** — Application styling and layout (`client/src/App.css`, `client/src/index.css`)
+- **JSON (`.json`)** — Package manifests and dependency lockfiles (`package.json`, `package-lock.json`)
+- **TOML (`.toml`)** — Deployment & redirect configuration (`netlify.toml`)
+- **SVG / XML (`.svg`)** — Vector icons and assets (`client/public/`, `client/src/assets/`)
+- **Markdown (`.md`)** — Project documentation (`README.md`, `client/README.md`)
+- **NoSQL / MongoDB Query (via Mongoose)** — Database schemas and queries (`server/src/models/`)
 
 ## 🚀 How to Run the Project Locally
 

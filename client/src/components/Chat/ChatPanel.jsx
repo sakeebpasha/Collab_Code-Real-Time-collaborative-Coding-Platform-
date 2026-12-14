@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Send, MessageSquare } from 'lucide-react';
 import io from 'socket.io-client';
+import { BACKEND_URL } from '../../config';
 
 export default function ChatPanel({ roomId, username }) {
   const [messages, setMessages] = useState([]);
@@ -10,7 +11,7 @@ export default function ChatPanel({ roomId, username }) {
 
   useEffect(() => {
     // Connect to standard Socket.io backend
-    const newSocket = io('http://localhost:5000');
+    const newSocket = io(BACKEND_URL);
     setSocket(newSocket);
 
     newSocket.emit('join-room-presence', { roomId, username, color: '#ffffff' });
